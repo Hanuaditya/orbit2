@@ -25,7 +25,7 @@ export default function MainWorkspace() {
   const [videoInterrupted, setVideoInterrupted] = useState(false);
   const [currentCheckpointIndex, setCurrentCheckpointIndex] = useState(0);
 
-  const [isNearPlanet, setIsNearPlanet] = useState(false);
+  const [nearPlanetIndex, setNearPlanetIndex] = useState(null);
 
   const [completedCheckpoints, setCompletedCheckpoints] = useState(new Set());
 
@@ -37,8 +37,9 @@ export default function MainWorkspace() {
       try {
         const progressData = await getStudentProgress(studentId);
 
-        // Filter to only unlocked days, then fetch their curriculum mapping
-        const unlockedDays = progressData.days.filter(d => d.is_unlocked);
+        // Fetch all days, ignoring whether they are currently unlocked by backend
+        // so the frontend can progress sequentially.
+        const unlockedDays = progressData.days;
 
         const fullTopics = await Promise.all(
           unlockedDays.map(async (day, index) => {
@@ -109,22 +110,23 @@ export default function MainWorkspace() {
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Enter' && isNearPlanet && phase === 'flying') {
-        const targetPlanet = topics[currentTopicIndex];
+      if (e.key === 'Enter' && nearPlanetIndex !== null && phase === 'flying') {
+        const targetPlanet = topics[nearPlanetIndex];
         // If it's a "Coming Soon" or locked placeholder, don't allow enter
         if (!targetPlanet || targetPlanet.title?.includes("(Soon)")) return;
 
-        if (isCourseComplete || phase === 'flying_to_end') {
+        if (nearPlanetIndex >= topics.length || phase === 'flying_to_end' || (isCourseComplete && nearPlanetIndex === topics.length - 1)) {
           setPhase('completed');
         } else {
+          setCurrentTopicIndex(nearPlanetIndex);
           handleArrival();
         }
-        setIsNearPlanet(false);
+        setNearPlanetIndex(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isNearPlanet, phase, isCourseComplete, topics, currentTopicIndex]);
+  }, [nearPlanetIndex, phase, topics]);
 
   const handleArrival = () => {
     setPhase('video');
@@ -186,6 +188,20 @@ export default function MainWorkspace() {
     setPhase('ide');
   };
 
+  const handleSkipPlanet = () => {
+    if (document.exitFullscreen && document.fullscreenElement) {
+      document.exitFullscreen().catch(e => console.log(e));
+    }
+
+    // Stop video and move to next planet
+    if (playerRef.current && typeof playerRef.current.pauseVideo === 'function') {
+      playerRef.current.pauseVideo();
+    }
+    setVideoInterrupted(false);
+    setPhase('flying');
+    setCurrentTopicIndex(prev => Math.min(prev + 1, topics.length));
+  };
+
   const handleIdeSuccess = () => {
     if (document.exitFullscreen && document.fullscreenElement) {
       document.exitFullscreen().catch(e => console.log(e));
@@ -224,26 +240,26 @@ export default function MainWorkspace() {
         <SpaceTimeline
           currentTopicIndex={Math.min(currentTopicIndex, topics.length > 0 ? topics.length - 1 : 0)}
           isFlying={phase === 'flying'}
-          onNearPlanet={setIsNearPlanet}
+          onNearPlanet={setNearPlanetIndex}
         />
       </div>
 
-      {phase === 'flying' && isNearPlanet && (
+      {phase === 'flying' && nearPlanetIndex !== null && (
         <div className="absolute bottom-10 right-10 z-50 animate-bounce">
           <div className="flex items-center gap-4 bg-black/80 border border-cyan-500/50 px-8 py-4 rounded-full shadow-[0_0_30px_rgba(6,182,212,0.5)] backdrop-blur-md">
             <div className="w-10 h-10 rounded bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-cyan-400 font-bold font-mono text-xl">
               ↵
             </div>
             <span className="text-white font-bold tracking-[0.2em] uppercase text-lg">
-              {currentTopicIndex >= (topics.length > 0 ? topics.length : 3)
+              {nearPlanetIndex >= topics.length
                 ? "Transmission Locked"
-                : (isCourseComplete ? "Press Enter to Complete Mission" : "Press Enter to Initiate")}
+                : (isCourseComplete && nearPlanetIndex === topics.length - 1 ? "Press Enter to Complete Mission" : "Press Enter to Initiate")}
             </span>
           </div>
         </div>
       )}
 
-      {phase === 'flying' && !isNearPlanet && (
+      {phase === 'flying' && nearPlanetIndex === null && (
         <div className="absolute top-10 left-10 z-40">
           <p className="text-slate-400 font-mono text-sm tracking-widest opacity-60">
             HOLD [ W ] TO FLY FORWARD  •  [ S ] TO REVERSE
@@ -329,6 +345,8 @@ export default function MainWorkspace() {
                 buttonText="Resume Transmission"
                 checkpointId={currentTopic.checkpoints[currentCheckpointIndex]?.id}
                 questionData={currentTopic.checkpoints[currentCheckpointIndex]}
+                isAlreadyCompleted={completedCheckpoints.has(currentTopic.checkpoints[currentCheckpointIndex]?.id)}
+                onSkip={handleSkipPlanet}
               />
             )}
           </div>

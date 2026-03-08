@@ -199,13 +199,20 @@ const Spaceship = ({ currentTopicIndex, isFlying, onNearPlanet }) => {
           exhaustGlowRef.current.material.opacity = THREE.MathUtils.lerp(exhaustGlowRef.current.material.opacity, targetGlowOpacity, 0.2);
         }
 
-        // Check distance to the unlocked planet
-        const targetPos = PLANETS[currentTopicIndex].orbitPosition;
-        const dist = Math.abs(shipRef.current.position.x - targetPos[0]);
-        if (dist < 12) {
-          if (onNearPlanet) onNearPlanet(true);
-        } else {
-          if (onNearPlanet) onNearPlanet(false);
+        // Check distance to any unlocked planet
+        let nearestIndex = null;
+        for (let i = 0; i < PLANETS.length; i++) {
+          if (i > currentTopicIndex) break; // Only allow up to the highest unlocked/current topic index
+          const px = PLANETS[i].orbitPosition[0];
+          const dist = Math.abs(shipRef.current.position.x - px);
+          if (dist < 12) {
+            nearestIndex = i;
+            break;
+          }
+        }
+
+        if (onNearPlanet) {
+          onNearPlanet(nearestIndex);
         }
       }
 

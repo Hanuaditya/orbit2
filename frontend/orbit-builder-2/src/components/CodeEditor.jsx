@@ -9,7 +9,7 @@ import { submitStudentCode, requestVivaQuestion, verifyVivaAnswer, askMentorDoub
 import { AppContext } from '../context/AppContext';
 
 // 🔥 Added props to control if this checkpoint needs a Viva and what the button should say
-export default function CodeEditor({ onComplete, requiresViva = true, buttonText = "Initiate Hyperjump", checkpointId = "q1_arrays", questionData }) {
+export default function CodeEditor({ onComplete, requiresViva = true, buttonText = "Initiate Hyperjump", checkpointId = "q1_arrays", questionData, isAlreadyCompleted = false, onSkip = () => { } }) {
   const { user } = useContext(AppContext);
   const studentId = user?.email || (JSON.parse(localStorage.getItem('orbit_user')) || {}).email || 'dev@company.com';
   const studentName = user?.name || (JSON.parse(localStorage.getItem('orbit_user')) || {}).name || 'Developer';
@@ -295,13 +295,23 @@ export default function CodeEditor({ onComplete, requiresViva = true, buttonText
                   </select>
                 </div>
                 {!codePassed ? (
-                  <button
-                    onClick={handleCodeSubmit}
-                    disabled={isEvaluating}
-                    className="flex items-center gap-2 px-4 py-1.5 bg-[#04AA6D] hover:bg-[#059862] text-white text-sm font-semibold rounded transition-all shadow-md"
-                  >
-                    {isEvaluating ? 'Evaluating...' : 'Run >'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {isAlreadyCompleted && (
+                      <button
+                        onClick={onSkip}
+                        className="flex items-center gap-2 px-4 py-1.5 bg-[#38444D] hover:bg-[#A0AAB2] text-white text-sm font-semibold rounded transition-all shadow-md"
+                      >
+                        Skip
+                      </button>
+                    )}
+                    <button
+                      onClick={handleCodeSubmit}
+                      disabled={isEvaluating}
+                      className="flex items-center gap-2 px-4 py-1.5 bg-[#04AA6D] hover:bg-[#059862] text-white text-sm font-semibold rounded transition-all shadow-md"
+                    >
+                      {isEvaluating ? 'Evaluating...' : 'Run >'}
+                    </button>
+                  </div>
                 ) : (
                   <span className="flex items-center gap-2 text-[#04AA6D] font-bold text-sm">
                     <CheckCircle className="w-4 h-4" /> Accepted
